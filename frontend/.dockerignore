@@ -1,4 +1,8 @@
 node_modules
 dist
+coverage
 .env
-.git
+.env.*
+*.log
+*.tsbuildinfo
+recovery/

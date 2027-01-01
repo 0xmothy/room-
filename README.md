@@ -1,40 +1,43 @@
-﻿# Room — Structured Debate Platform
+# Room
 
-Room is a structured 1v1 debate platform that enforces a deterministic debate lifecycle. It separates arguments into a timed Solo Round and a live WebSocket-driven Open Discussion Round, evaluating participants independently on factual accuracy and persuasive strength.
+See [Member 5 integration results](MEMBER-5-INTEGRATION.md) for the merged build and [private laptop setup](TWO-LAPTOP-TEST.md) for the rehearsal. Earlier test counts are historical.
 
-## Tech Stack
+ROOM is a private two-person audio debate app built with React, Express, PostgreSQL and LiveKit. See the [Member 5 verification report](SECURITY-TEST-REPORT.md) for SRS v1.1 results and remaining release gates.
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, served via Nginx
-- **Backend:** Node.js, Express, TypeScript, WebSockets, structured as a modular monolith
-- **Database:** PostgreSQL 16
-- **Infrastructure:** Docker and Docker Compose
+The repository retains legacy tracked Windows dependencies. Use Docker or the disposable CI runner for fresh Linux installs.
 
----
+## Local deployment
 
-## How to Run the Project Locally
-
-### Prerequisites
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop) installed and running
-- Git installed
-
-### Important Network Note: Docker Image Pull Timeouts
-
-If you are using a restricted network and Docker encounters errors such as `failed to fetch anonymous token`, connection timeouts, or `dial tcp connection attempt failed`, Docker may be unable to reach the image registry.
-
-Try the following:
-
-1. Verify that Docker Desktop is running.
-2. Check your internet connection and proxy configuration.
-3. If you use a VPN or proxy client such as Clash or V2Ray, check whether Docker traffic is routed through it. Enabling TUN mode may help, depending on your client and network configuration.
-4. Restart Docker Desktop after changing network settings.
-
-**Note:** TUN mode is not always required. The correct solution depends on your proxy configuration and the specific connection error.
-
-### 1. Clone the Repository
-
-If you have not cloned the project yet, run:
+Install Git, Docker Engine with Compose v2, and Python 3. From repository root:
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd <YOUR_REPOSITORY_DIRECTORY>
+python3 backend/scripts/configure-local.py
+docker compose up -d --build --wait --wait-timeout 180
+python3 backend/scripts/compose-smoke.py
+bash backend/scripts/test-backup-restore.sh
+docker compose exec -T -e SMOKE_LIVEKIT_URL=http://livekit:7880 backend node scripts/media-service-smoke.cjs
+python3 backend/scripts/privacy-log-smoke.py
+```
+
+Open `http://localhost:8080`. Register two synthetic accounts in separate profiles. The authenticated session route issues media grants. The legacy token demo stays disabled. The default stack excludes ASR and external scoring. See [operations](OPERATIONS.md) for additional services.
+
+Service order is PostgreSQL health → verified Prisma migrations → API health → frontend/reverse proxy, with healthy LiveKit required by the API. PostgreSQL and optional ASR are private. Use `docker compose down` to stop services while retaining database data. Do not delete volumes to resolve configuration or migration problems.
+
+## Continuous integration
+
+```bash
+bash backend/scripts/ci.sh checks
+# Only on an isolated disposable Docker runner, using synthetic data:
+bash backend/scripts/ci.sh integration
+```
+
+[GitHub Actions](.github/workflows/room.yml) invokes integration mode on pushes and pull requests. It checks layout, source secrets, Gitleaks, fresh dependency installs, types, both test suites, builds and audits. Integration adds real PostgreSQL privacy checks, clean Compose startup, proxy and media checks, backup restoration and authenticated access tests.
+
+## Member 5 deliverables
+
+- [Threat model](THREAT-MODEL.md), [SEC-01–08/OPS matrix](SECURITY-CONTROLS.md), [findings register](SECURITY-FINDINGS.md).
+- [Validation/error/auth/CSRF/media handoff](SECURITY-PATTERNS.md).
+- [Operations, HTTPS/WSS, TURN, backups and incidents](OPERATIONS.md).
+- [Security/acceptance test report](SECURITY-TEST-REPORT.md), [machine-readable evidence](security-evidence.json), [implementation report](report.md).
+
+Public TLS, separate-network audio, approved models and providers, full browser coverage and sustained media capacity still need deployment evidence.
